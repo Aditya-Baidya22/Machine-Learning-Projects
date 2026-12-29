@@ -2,84 +2,81 @@
 
 ## Objective
 
-The goal of this problem set was to predict whether a bank customer would subscribe to a term deposit (`yes` or `no`). I used Logistic Regression for the classification task.
+In this problem set, I used Logistic Regression to predict whether a bank customer will subscribe to a term deposit (`yes` or `no`). The code is in `Problem_Set_02_Logistic_Regression.ipynb`.
 
 ## Dataset
 
-The notebook used `bank-full.csv` from the supplied ZIP file. It contains **45,211 rows and 17 columns**: 16 input features and the target column `y`.
+I used `bank-full.csv` from the given ZIP file. It has 45,211 rows and 17 columns: 16 input features and the target column `y`. The features include information such as customer demographics and account details.
 
-There were no empty values and no duplicate rows. Some fields use `unknown` as a category. The counts of these entries were 288 for `job`, 1,857 for `education`, 13,020 for `contact` and 36,959 for `poutcome`. I kept `unknown` as a category rather than treating it as an empty value.
+There were no empty values or duplicate rows. Some columns use `unknown` as a value. It appears 288 times in `job`, 1,857 times in `education`, 13,020 times in `contact` and 36,959 times in `poutcome`. I kept `unknown` as a separate category instead of treating it as a missing value.
 
-The target classes are imbalanced:
-
-| Subscription | Customers | Share |
-|---|---:|---:|
-| No | 39,922 | 88.3% |
-| Yes | 5,289 | 11.7% |
+The target classes are imbalanced. There are 39,922 customers (88.3%) who did not subscribe and 5,289 customers (11.7%) who did.
 
 The dataset is not included in this repository. The notebook reads the ZIP file from `My Drive/My_Assignment` in Google Drive.
 
 ## Approach and Methodology
 
-I first checked the column types, missing values, duplicate rows, `unknown` entries and target distribution. The data was then split into 80% for training and 20% for testing using stratification, so the proportion of `yes` and `no` cases stayed similar in both sets. This gave 36,168 training rows and 9,043 test rows. The split used `random_state=42`.
+### Data Checking and Splitting
 
-I excluded `duration` from the main model. It records the length of the phone call and is only known after the call has finished. Since the aim is to predict subscription before calling a customer, using this column would give the model information that would not be available at prediction time. The notebook also tests a model with `duration` for comparison only.
+I first checked the column types, missing values, duplicate rows, `unknown` entries and target distribution. Then I split the data into 80% training and 20% testing using `random_state=42`. I used a stratified split so that both sets have a similar proportion of `yes` and `no` cases. This gave 36,168 training rows and 9,043 test rows.
 
-Preprocessing and classification were combined in a Scikit-learn Pipeline. Numerical features were imputed with the median and standardised. Categorical features were imputed with the most frequent value and one-hot encoded. The pipeline was fitted on the training data. The Logistic Regression model used `class_weight="balanced"` to give more weight to the less common `yes` class.
+### Excluding `duration`
 
-I used 5-fold stratified cross-validation on the training data. The final evaluation was done on the separate test set, using a prediction threshold of 0.5 and `yes` as the positive class.
+The `duration` column is the length of the phone call, so it is only known after the call has finished. My aim was to predict the result before calling a customer, and this value would not be available at that time. Using it would cause data leakage, so I excluded it from the main model.
+
+I also trained a model with `duration`, but only to compare the results.
+
+### Preprocessing and Model
+
+I combined preprocessing and Logistic Regression in a Scikit-learn Pipeline. Numerical features were imputed with the median and standardised. Categorical features were imputed with the most frequent value and one-hot encoded. The pipeline was fitted on training data.
+
+Since there are far fewer `yes` cases, I used `class_weight="balanced"` to give this class more weight.
+
+### Evaluation
+
+I used 5-fold stratified cross-validation on the training data and then evaluated the model on the separate test set. The prediction threshold was 0.5 and `yes` was the positive class. I measured accuracy, precision, recall, F1-score, ROC-AUC and the confusion matrix.
 
 ## Findings
 
-For the main model (with class weights and without `duration`), the test results were:
+### Main Model Results
 
-| Metric | 5-fold cross-validation (mean ± std) | Test set |
-|---|---:|---:|
-| Accuracy | 0.7550 ± 0.0055 | 0.7548 |
-| Precision (`yes`) | 0.2660 ± 0.0040 | 0.2662 |
-| Recall (`yes`) | 0.6218 ± 0.0101 | 0.6238 |
-| F1-score (`yes`) | 0.3726 ± 0.0033 | 0.3732 |
-| ROC-AUC | 0.7637 ± 0.0032 | 0.7722 |
+The main model uses class weights and does not use `duration`.
 
-The test confusion matrix was:
+In cross-validation, the mean accuracy was 0.7550 ± 0.0055, precision was 0.2660 ± 0.0040, recall was 0.6218 ± 0.0101, F1-score was 0.3726 ± 0.0033 and ROC-AUC was 0.7637 ± 0.0032. The value after ± is the standard deviation.
 
-| Actual class | Predicted no | Predicted yes |
-|---|---:|---:|
-| No | 6,166 | 1,819 |
-| Yes | 398 | 660 |
+On the test set, the accuracy was 0.7548, precision was 0.2662, recall was 0.6238, F1-score was 0.3732 and ROC-AUC was 0.7722.
 
-The model found 660 of the 1,058 customers who subscribed, but missed 398. It predicted `yes` for 2,479 customers; 660 of them actually subscribed. This gives a recall of 62.38%, but precision is only 26.62% because 1,819 customers were incorrectly flagged as likely to subscribe.
+The test scores were close to the cross-validation averages. This is a useful consistency check, but it does not guarantee the same performance on future customers.
 
-The accuracy is lower than the 88.30% baseline from always predicting `no`. However, that baseline does not find any subscribers at all. The comparison below shows why accuracy alone is not enough for this imbalanced dataset:
+### Confusion Matrix
 
-| Model | Accuracy | Precision (`yes`) | Recall (`yes`) | F1-score (`yes`) | ROC-AUC |
-|---|---:|---:|---:|---:|---:|
-| Always predict `no` | 0.8830 | 0.0000 | 0.0000 | 0.0000 | 0.5000 |
-| Main model (class weights, no `duration`) | 0.7548 | 0.2662 | 0.6238 | 0.3732 | 0.7722 |
-| No class weights, no `duration` | 0.8933 | 0.6632 | 0.1786 | 0.2815 | 0.7717 |
-| With `duration` (comparison only) | 0.8457 | 0.4182 | 0.8147 | 0.5527 | 0.9079 |
+In the test set, 1,058 customers had subscribed. The model found 660 of them and missed 398. Out of 7,985 customers who did not subscribe, it correctly predicted 6,166 and wrongly predicted `yes` for 1,819.
 
-Without class weights, the model had higher accuracy and precision, but it found only 17.86% of the subscribers. Using class weights increased recall to 62.38%, while precision decreased. The model with `duration` produced a higher ROC-AUC, but that result is not suitable for the main task because call duration is not known before the call.
+Altogether, the model predicted `yes` for 2,479 customers, but only 660 of them actually subscribed. This is why the recall is 62.38% while the precision is only 26.62%.
 
-The largest positive coefficients included a successful previous campaign (1.68) and the months March (1.22), October (0.93), December (0.85) and September (0.79). Some of the larger negative coefficients were for January (-1.05), November (-0.79), August (-0.74), unknown contact type (-0.71) and a failed previous campaign (-0.66). These values show relationships learned by this model; they do not prove that these factors cause a customer to subscribe.
+### Model Comparison
 
-The test scores were close to the cross-validation averages in this run. This is a useful consistency check, but it does not guarantee the same performance on future customers.
+Always predicting `no` gives an accuracy of 0.8830, which is higher than the main model. Its precision, recall and F1-score are all 0.0000 and its ROC-AUC is 0.5000, because it does not find any subscribers. This shows that accuracy alone is not enough for this imbalanced dataset.
+
+The model without class weights and without `duration` had an accuracy of 0.8933, precision of 0.6632, recall of 0.1786, F1-score of 0.2815 and ROC-AUC of 0.7717. Its accuracy and precision were higher than the main model, but it found only 17.86% of the subscribers. Using class weights increased the recall to 62.38%, but decreased the precision.
+
+The model with `duration` had an accuracy of 0.8457, precision of 0.4182, recall of 0.8147, F1-score of 0.5527 and ROC-AUC of 0.9079. These scores are higher than the main model, but they cannot be expected when predicting before a call. So this model is only for comparison.
+
+### Important Features
+
+The large positive coefficients included a successful previous campaign (1.68) and the months March (1.22), October (0.93), December (0.85) and September (0.79). Some of the larger negative coefficients were for January (-1.05), November (-0.79), August (-0.74), unknown contact type (-0.71) and a failed previous campaign (-0.66).
+
+These are relationships learned by the model. They do not prove that these factors cause a customer to subscribe.
 
 ## Limitations
 
-- The target is imbalanced, and the model still produces many false positive predictions.
-- The threshold was kept at 0.5. A different threshold may give a more suitable balance between precision and recall.
-- The random train/test split does not show how the model would perform on data from a later campaign period.
-- `pdays = -1` is a special value indicating that the customer was not previously contacted. The current model treats it as a numerical value.
+- The target is imbalanced, and the model still makes many false positive predictions.
+- The threshold was kept at 0.5. A different threshold may give a better balance between precision and recall.
+- The random train-test split does not show how the model would perform on a later campaign.
+- `pdays = -1` means the customer was not previously contacted, but the model treats it as a normal number.
 - Features such as contact type, day and month assume that the bank has already planned the call.
-- Logistic Regression models linear relationships in the log-odds unless additional features or transformations are introduced.
+- Logistic Regression assumes a linear relationship with the log-odds unless new features or transformations are added.
 
 ## Conclusion
 
-The main Logistic Regression model achieved a test ROC-AUC of 0.7722 and found about 62% of the customers who subscribed. However, its precision was 26.62%, so many customers predicted as subscribers did not subscribe. In this project, class weights helped the model find more subscribers, but they also increased false positives. The model may be useful for ranking or prioritising customers for calls, rather than making a final decision by itself. The best threshold would depend on the cost of contacting customers and the value of a subscription.
-
-## How to Run
-
-1. Upload `Problem_Set_02_Logistic_Regression.ipynb` to Google Colab.
-2. Place the dataset ZIP file in `My Drive/My_Assignment` in Google Drive.
-3. Choose **Runtime → Run all** and allow the notebook to access Google Drive.
+The main Logistic Regression model got a test ROC-AUC of 0.7722 and found about 62% of the customers who subscribed. Its precision was only 26.62%, so many customers predicted as subscribers did not subscribe. Class weights helped to find more subscribers, but also increased false positives. The model may be useful for deciding which customers to call first, but it should not make the final decision by itself. The best threshold would depend on the cost of calling a customer and the value of a subscription.
